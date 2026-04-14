@@ -1,0 +1,93 @@
+{
+  "name": "UGC Ad Generator - Web App Optimized",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ugc-ad-generator",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "ugc-ad-generator",
+      "notes": "Receives POST from frontend with: productName, features, videoSetting, productPhoto (base64), avatar (base64)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decode base64 images from frontend\nconst items = $input.all();\n\nfor (const item of items) {\n  const json = item.json;\n  \n  if (json.productPhoto) {\n    // Convert base64 to binary for downstream nodes\n    const photoBuffer = Buffer.from(json.productPhoto, 'base64');\n    item.binary = item.binary || {};\n    item.binary.productPhoto = {\n      data: json.productPhoto,\n      mimeType: 'image/jpeg',\n      fileName: json.productPhotoName || 'product.jpg'\n    };\n  }\n  \n  if (json.avatar) {\n    const avatarBuffer = Buffer.from(json.avatar, 'base64');\n    item.binary = item.binary || {};\n    item.binary.avatar = {\n      data: json.avatar,\n      mimeType: 'image/jpeg',\n      fileName: json.avatarName || 'avatar.jpg'\n    };\n  }\n}\n\nreturn items;"
+      },
+      "id": "base64-decoder",
+      "name": "Decode Base64 Images",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300],
+      "notes": "Converts base64 image strings from frontend into binary data for downstream processing"
+    },
+    {
+      "parameters": {},
+      "id": "your-workflow-logic",
+      "name": "YOUR WORKFLOW LOGIC HERE",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [660, 300],
+      "notes": "Replace this with your actual UGC ad generation nodes (AI generation, video creation, etc.)"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  \"success\": true,\n  \"message\": \"Ad generated successfully!\",\n  \"data\": {\n    \"videoUrl\": $json.videoUrl ?? \"\",\n    \"thumbnailUrl\": $json.thumbnailUrl ?? \"\"\n  }\n} }}"
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [880, 300],
+      "notes": "Returns structured JSON to frontend on success"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  \"success\": false,\n  \"message\": \"Something went wrong: \" + ($json.error?.message ?? \"Unknown error\"),\n  \"data\": null\n} }}",
+        "options": {
+          "responseCode": 500
+        }
+      },
+      "id": "error-response",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [880, 500],
+      "notes": "Returns structured error JSON to frontend when workflow fails"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [{ "node": "Decode Base64 Images", "type": "main", "index": 0 }]
+      ]
+    },
+    "Decode Base64 Images": {
+      "main": [
+        [{ "node": "YOUR WORKFLOW LOGIC HERE", "type": "main", "index": 0 }]
+      ]
+    },
+    "YOUR WORKFLOW LOGIC HERE": {
+      "main": [
+        [{ "node": "Success Response", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCreatedBy": "Claude Code - n8n to App workflow"
+  },
+  "_comment": "SETUP: 1) Import this workflow into n8n. 2) Replace the 'YOUR WORKFLOW LOGIC HERE' node with your actual ad generation nodes. 3) Connect error outputs from any HTTP Request nodes to the 'Error Response' node. 4) Enable 'Continue on Error' for HTTP Request nodes. 5) Activate the workflow. 6) Update .env with the webhook URL."
+}
